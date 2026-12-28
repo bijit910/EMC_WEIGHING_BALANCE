@@ -1,36 +1,33 @@
 /*
- * Smart Scale: ESP8266 NodeMCU + NAU7802 + 20 kg load cell + 16x2 I2C LCD
+ * Smart Scale: ESP32 + NAU7802 + 6 kg load cell + 16x2 I2C LCD
  *
  * Libraries (Arduino Library Manager):
  *   - SparkFun Qwiic Scale NAU7802 Arduino Library
  *   - LiquidCrystal I2C (by Frank de Brabander)
- * Board: "NodeMCU 1.0 (ESP-12E Module)"
+ * Board: "ESP32 Dev Module"
  *
- * Keep web_page.h in the same folder as this file.
+ * Keep web_page.h and the src folder next to this file.
  */
 
-#include <ESP8266WiFi.h>
-#include <ESP8266WebServer.h>
-#include <ESP8266mDNS.h>
+#include <WiFi.h>
+#include <WebServer.h>
 #include <Wire.h>
 #include <EEPROM.h>
 #include <LiquidCrystal_I2C.h>
 #include <SparkFun_Qwiic_Scale_NAU7802_Arduino_Library.h>
 #include "web_page.h"
+#include "src/assets/logo.h"
 
 // ---------------- EDIT THESE ----------------
-const char *WIFI_SSID = "YOUR_WIFI_NAME";
-const char *WIFI_PASS = "YOUR_WIFI_PASSWORD";
-
-const char *AP_SSID = "SmartScale";   // used if home Wi-Fi is not reachable
+const char *AP_SSID = "SmartScale";   // hotspot name
 const char *AP_PASS = "scale1234";    // at least 8 characters
 // --------------------------------------------
 
-const uint8_t I2C_SDA = D2;
-const uint8_t I2C_SCL = D1;
+const uint8_t I2C_SDA = 21;
+const uint8_t I2C_SCL = 22;
 
-const float MAX_GRAMS       = 20000.0f;
-const float DEFAULT_FACTOR  = 107.0f;   // rough counts/gram until you calibrate
+const float MAX_GRAMS       = 6000.0f;
+const float DEFAULT_FACTOR  = 358.0f;   // rough counts/gram until you calibrate
 const long  STABLE_COUNTS   = 3000;     // max noise allowed during tare/calibration
 const long  MIN_CAL_COUNTS  = 2000;     // smaller change = no weight on platform
 const int   JOB_SAMPLES     = 40;       // about 1 s at 40 samples/s
@@ -38,7 +35,7 @@ const int   SETTLE_SAMPLES  = 20;       // ignored before averaging
 
 NAU7802 adc;
 LiquidCrystal_I2C *lcd = nullptr;
-ESP8266WebServer server(80);
+WebServer server(80);
 
 // ---------------- Scale state ----------------
 float calFactor  = DEFAULT_FACTOR;
@@ -243,11 +240,11 @@ void processSample(long raw) {
   }
 
   // Jump quickly on a big change, smooth heavily on small noise
-  if (medCount == 1 || fabsf(m - filtered) > fabsf(calFactor) * 20.0f) filtered = m;
+  if (medCount == 1 || fabsf(m - filtered) > fabsf(calFactor) * 10.0f) filtered = m;
   else filtered += 0.15f * (m - filtered);
 
   float g = (filtered - zeroOffset) / calFactor;
-  if (fabsf(g) < 1.5f) g = 0;
+  if (fabsf(g) < 0.8f) g = 0;
   grams = g;
 
   hist[histIdx] = g;
@@ -259,7 +256,7 @@ void processSample(long raw) {
     lo = min(lo, hist[i]);
     hi = max(hi, hist[i]);
   }
-  stable = histCount == HIST && (hi - lo) < 3.0f;
+  stable = histCount == HIST && (hi - lo) < 1.5f;
 }
 
 void readSensor() {
@@ -328,7 +325,7 @@ void handleCalibrate() {
   if (!readyForJob()) return;
   float w = server.arg("weight").toFloat();
   if (!zeroed)                       { sendResult(409, false, "Tare first"); return; }
-  if (!(w >= 50 && w <= MAX_GRAMS))  { sendResult(400, false, "Weight must be 50 to 20000 g"); return; }
+  if (!(w >= 50 && w <= MAX_GRAMS))  { sendResult(400, false, "Weight must be 50 to 6000 g"); return; }
   sendResult(200, true, "Calibrating");
   startJob(JOB_CAL, w);
 }
@@ -342,26 +339,14 @@ void handleReset() {
   sendResult(200, true, "Calibration erased");
 }
 
-// ---------------- Wi-Fi ----------------
-void startWifi() {
+// ---------------- Wi-Fi hotspot ----------------
+void startHotspot() {
   WiFi.persistent(false);
-  WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
-  lcdLine(0, "Connecting WiFi");
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP(AP_SSID, AP_PASS);
 
-  unsigned long start = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - start < 15000) delay(250);
-
-  String ip;
-  if (WiFi.status() == WL_CONNECTED) {
-    ip = WiFi.localIP().toString();
-    lcdLine(0, "Open in browser:");
-  } else {
-    WiFi.mode(WIFI_AP);
-    WiFi.softAP(AP_SSID, AP_PASS);
-    ip = WiFi.softAPIP().toString();
-    lcdLine(0, String("AP: ") + AP_SSID);
-  }
+  String ip = WiFi.softAPIP().toString();   // 192.168.4.1
+  lcdLine(0, String("WiFi:") + AP_SSID);
   lcdLine(1, ip);
   Serial.println("Web page: http://" + ip);
   delay(4000);
@@ -377,14 +362,14 @@ void setup() {
   lcd = new LiquidCrystal_I2C(findLcdAddress(), 16, 2);
   lcd->init();
   lcd->backlight();
-  lcdLine(0, "  Smart Scale");
+  lcdLine(0, " EMC SmartScale");
   lcdLine(1, calibrated ? "Cal loaded" : "Not calibrated");
   delay(1200);
 
-  startWifi();
-  MDNS.begin("scale");   // http://scale.local
+  startHotspot();
 
   server.on("/", HTTP_GET, []() { server.send_P(200, "text/html", INDEX_HTML); });
+  server.on("/assets/logo.svg", HTTP_GET, []() { server.send_P(200, "image/svg+xml", LOGO_SVG); });
   server.on("/api/data", HTTP_GET, handleData);
   server.on("/api/tare", HTTP_POST, handleTare);
   server.on("/api/calibrate", HTTP_POST, handleCalibrate);
@@ -399,7 +384,6 @@ void setup() {
 
 void loop() {
   server.handleClient();
-  MDNS.update();
   readSensor();
   updateLcd();
 }

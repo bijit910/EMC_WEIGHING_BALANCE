@@ -7,7 +7,7 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Smart Scale</title>
+<title>EMC SmartScale</title>
 <style>
 :root{--a:#22d3ee;--b:#a78bfa;--c:#f472b6;--ok:#34d399;--bad:#fb7185;--txt:#eef2ff;--mut:#94a3b8;--card:rgba(255,255,255,.055);--line:rgba(255,255,255,.1)}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -28,6 +28,9 @@ h1{font-size:1.35rem;background:linear-gradient(90deg,var(--a),var(--b),var(--c)
 .card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;margin-bottom:12px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);animation:rise .7s cubic-bezier(.2,.9,.3,1.3) backwards}
 .card:nth-of-type(2){animation-delay:.1s}.card:nth-of-type(3){animation-delay:.2s}
 @keyframes rise{from{opacity:0;transform:translateY(26px) scale(.96)}}
+/* EMC logo watermark: vector mask, coloured by a slowly moving sheen */
+.mark{--logo:url(/assets/logo.svg);width:96px;aspect-ratio:404/234;margin:18px auto 4px;opacity:.45;pointer-events:none;background:linear-gradient(110deg,#5b9bd5 40%,#e0f2fe 50%,#5b9bd5 60%);background-size:300% 100%;-webkit-mask:var(--logo) center/contain no-repeat;mask:var(--logo) center/contain no-repeat;animation:sheen 9s linear infinite}
+@keyframes sheen{from{background-position:150% 0}to{background-position:0 0}}
 .gauge{position:relative;max-width:310px;margin:auto}
 .gauge svg{width:100%;display:block;overflow:visible}
 .arc{fill:none;stroke-width:14;stroke-linecap:round}
@@ -87,7 +90,7 @@ input{width:100%;font:inherit;font-size:1.3rem;text-align:center;color:var(--txt
 <div class="blob one"></div><div class="blob two"></div><div class="blob three"></div>
 <main>
   <header>
-    <h1>Smart Scale</h1>
+    <h1>EMC SmartScale</h1>
     <div class="pill" id="conn"><span class="dot"></span><span id="connTxt">Connecting</span></div>
   </header>
 
@@ -134,6 +137,7 @@ input{width:100%;font:inherit;font-size:1.3rem;text-align:center;color:var(--txt
     <button class="link" id="resetPeak">Reset peak</button>
     <button class="link" id="erase">Erase saved calibration</button>
   </section>
+  <div class="mark" aria-hidden="true"></div>
 </main>
 
 <div class="modal" id="modal" role="dialog" aria-modal="true">
