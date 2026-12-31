@@ -18,11 +18,6 @@
 #include "web_page.h"
 #include "src/assets/logo.h"
 
-// ---------------- EDIT THESE ----------------
-const char *AP_SSID = "SmartScale";   // hotspot name
-const char *AP_PASS = "scale1234";    // at least 8 characters
-// --------------------------------------------
-
 const uint8_t I2C_SDA = D2;
 const uint8_t I2C_SCL = D1;
 
@@ -36,6 +31,7 @@ const int   SETTLE_SAMPLES  = 20;       // ignored before averaging
 NAU7802 adc;
 LiquidCrystal_I2C *lcd = nullptr;
 ESP8266WebServer server(80);
+#include "network.h"
 
 // ---------------- Scale state ----------------
 float calFactor  = DEFAULT_FACTOR;
@@ -144,6 +140,12 @@ void updateLcd() {
   if (millis() < msgUntil) {
     lcdLine(0, jobOk ? "Done" : "Failed");
     lcdLine(1, jobMsg);
+    return;
+  }
+
+  if (millis() < netUntil) {
+    lcdLine(0, netTop);
+    lcdLine(1, netBottom);
     return;
   }
 
@@ -339,23 +341,10 @@ void handleReset() {
   sendResult(200, true, "Calibration erased");
 }
 
-// ---------------- Wi-Fi hotspot ----------------
-void startHotspot() {
-  WiFi.persistent(false);
-  WiFi.mode(WIFI_AP);
-  WiFi.softAP(AP_SSID, AP_PASS);
-
-  String ip = WiFi.softAPIP().toString();   // 192.168.4.1
-  lcdLine(0, String("WiFi:") + AP_SSID);
-  lcdLine(1, ip);
-  Serial.println("Web page: http://" + ip);
-  delay(4000);
-}
-
 // ---------------- Setup / loop ----------------
 void setup() {
   Serial.begin(115200);
-  EEPROM.begin(64);
+  EEPROM.begin(512);
   loadSettings();
 
   Wire.begin(I2C_SDA, I2C_SCL);
@@ -366,7 +355,7 @@ void setup() {
   lcdLine(1, calibrated ? "Cal loaded" : "Not calibrated");
   delay(1200);
 
-  startHotspot();
+  netBegin();   // must run before server.begin()
 
   server.on("/", HTTP_GET, []() { server.send_P(200, "text/html", INDEX_HTML); });
   server.on("/assets/logo.svg", HTTP_GET, []() { server.send_P(200, "image/svg+xml", LOGO_SVG); });
@@ -374,6 +363,7 @@ void setup() {
   server.on("/api/tare", HTTP_POST, handleTare);
   server.on("/api/calibrate", HTTP_POST, handleCalibrate);
   server.on("/api/reset", HTTP_POST, handleReset);
+  netRoutes();
   server.onNotFound([]() { server.send(404, "text/plain", "Not found"); });
   server.begin();
 
@@ -384,6 +374,7 @@ void setup() {
 
 void loop() {
   server.handleClient();
+  netLoop();
   readSensor();
   updateLcd();
 }

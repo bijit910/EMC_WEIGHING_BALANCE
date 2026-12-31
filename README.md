@@ -24,6 +24,7 @@
 - 🎯 **Guided calibration**: two steps, saved to flash
 - 🔄 **Auto tare** at power-up
 - 🧹 **Steady readings**: median filter, adaptive smoothing and a stability indicator
+- 📶 **Wi-Fi with hotspot fallback**, DHCP or static IP, set from the browser
 - 📟 **16x2 LCD** that works without a phone
 - 🔌 **Self-recovering**: reports a lost sensor and keeps retrying
 
@@ -85,6 +86,24 @@ arduino-cli compile --upload -b esp32:esp32:esp32 -p /dev/ttyUSB0 withESP32/Smar
 1. Join the Wi-Fi network **`SmartScale`** (password `scale1234`)
 2. Open **http://192.168.4.1**
 
+## 📶 Network
+
+Tap **Network settings** on the dashboard (or open `/network`) to set the Wi-Fi network, DHCP or static IP, and the hotspot name, password and IP. Saving needs the current hotspot password and restarts the scale.
+
+- With a saved Wi-Fi network, the scale tries it for **2 minutes**, then starts the hotspot. It does the same if the connection is lost for 2 minutes.
+- Once on the hotspot, it stays there until it is restarted.
+- With no saved network, the hotspot starts immediately.
+
+The LCD shows the address after connecting. To find it from a computer on the same network:
+
+```bash
+python3 tool/find_scale.py                  # or add your broadcast address, e.g. 192.168.1.255
+```
+
+A firewall that blocks incoming UDP will hide the reply.
+
+**Forgot the hotspot password?** Upload again with flash erase enabled ("Erase All Flash Contents" in the Arduino IDE). This also erases the calibration.
+
 ## 🎯 Calibration
 
 1. Tap **Calibrate**
@@ -101,6 +120,8 @@ Use as heavy a known weight as you can (50 g is the minimum) for better accuracy
 | `POST` | `/api/tare` | Set zero |
 | `POST` | `/api/calibrate?weight=500` | Calibrate with a known weight in grams |
 | `POST` | `/api/reset` | Erase the saved calibration |
+| `GET` | `/api/network` | Network settings, without passwords |
+| `POST` | `/api/network` | Save network settings (form fields, `key` = current hotspot password) |
 
 ## 📁 Project layout
 
@@ -108,14 +129,20 @@ Use as heavy a known weight as you can (50 g is the minimum) for better accuracy
 ├── SmartScale/               # ESP8266 firmware
 │   ├── SmartScale.ino
 │   ├── web_page.h            # dashboard (HTML, CSS, JS)
+│   ├── network.h             # Wi-Fi, hotspot, settings API
+│   ├── netcheck.h            # IP address validation
+│   ├── network_page.h        # network settings page
 │   └── src/assets/logo.h     # logo served by the board
 ├── withESP32/
 │   └── SmartScaleESP32/      # ESP32 firmware, same structure
+├── tool/                     # IP finder and address checks
 └── assets/                   # logo and screenshot
 ```
+
+The `network*.h` and `netcheck.h` files are identical in both sketch folders, so edit both copies.
 
 If you change `assets/logo.svg`, copy its contents into both `logo.h` files and upload again.
 
 ## ⚠️ Security
 
-The hotspot password is public in this repository, and anyone connected can tare or erase the calibration. Change `AP_PASS` in the sketch before real use.
+The default hotspot password is public in this repository, so change it on the Network settings page before real use. Anyone on the same network can still tare or erase the calibration. Pages are plain HTTP, so only change settings on a network you trust.

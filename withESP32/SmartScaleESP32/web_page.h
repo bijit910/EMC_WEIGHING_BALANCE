@@ -67,7 +67,7 @@ button.main{background:linear-gradient(100deg,#0891b2,#7c3aed);border:0}
 .stats b{font-variant-numeric:tabular-nums}
 canvas{width:100%;height:90px;display:block}
 .warn{display:none;border-color:#fbbf24;color:#fde68a;font-size:.86rem}
-.link{display:block;margin:4px auto 0;background:none;border:0;color:var(--mut);font-size:.78rem;text-decoration:underline;padding:8px}
+.link{display:block;text-align:center;margin:4px auto 0;background:none;border:0;color:var(--mut);font-size:.78rem;text-decoration:underline;padding:8px}
 .modal{position:fixed;inset:0;background:rgba(3,6,18,.75);display:flex;align-items:center;justify-content:center;padding:18px;opacity:0;visibility:hidden;transition:.3s;z-index:5}
 .modal.open{opacity:1;visibility:visible}
 .sheet{width:100%;max-width:380px;background:#111731;border:1px solid var(--line);border-radius:22px;padding:22px;transform:translateY(40px) scale(.9);transition:.4s cubic-bezier(.2,.9,.3,1.4)}
@@ -136,6 +136,7 @@ input{width:100%;font:inherit;font-size:1.3rem;text-align:center;color:var(--txt
     <canvas id="chart"></canvas>
     <button class="link" id="resetPeak">Reset peak</button>
     <button class="link" id="erase">Erase saved calibration</button>
+    <a class="link" href="/network">Network settings</a>
   </section>
   <div class="mark" aria-hidden="true"></div>
 </main>
